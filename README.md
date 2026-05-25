@@ -7,8 +7,8 @@ Hệ thống gồm 3 thành phần hoạt động nối tiếp nhau: ESP32 thu t
 ## Tổng quan kiến trúc
 
 ```
-[INMP441 Mic] --I2S--> [ESP32] --Serial/USB--> [receiver.py] --CSV--> [plot_raw.py]
-     Thu âm          Xử lý số          Truyền dữ liệu        Lưu file      Vẽ đồ thị
+[INMP441 Mic] --I2S--> [ESP32] --Serial/USB--> [receiver.py] --CSV--> [plot_raw.py][spectrum_stft]
+     Thu âm          Xử lý số          Truyền dữ liệu        Lưu file      Vẽ đồ thị, Vẽ quang phổ
 ```
 
 ---
@@ -27,11 +27,12 @@ Từ cổng Serial, tách dữ liệu CSV khỏi các ký hiệu điều khiển
 
 ---
 
-## File 3 — `plot_raw.py` (chạy trên máy tính)
+## File 3 — `plot_raw.py` và `spectrum_stft.py`
 
 ### Nhiệm vụ
 
 Đọc file CSV và vẽ đồ thị tín hiệu rời rạc thô — không qua bất kỳ bước lọc hay xử lý nào.
+Vẽ phổ tổng của toàn bộ tín hiệu
 
 ## Luồng dữ liệu đầy đủ
 
@@ -60,5 +61,6 @@ receiver.py nhận, lọc ký hiệu, lưu file CSV
         │
         ▼
 plot_raw.py đọc CSV, vẽ stem plot tín hiệu rời rạc
+spectrum_stft là phổ tổng toàn bộ tín hiệu 
 ```
 

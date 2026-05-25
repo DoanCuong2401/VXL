@@ -1,67 +1,53 @@
 import serial
-import serial.tools.list_ports
-import os
 import csv
+import os
+import time
 from datetime import datetime
 
-# ── Cấu hình ──────────────────────────────────
-PORT      = "COM4"
-BAUD      = 460800
-SAVE_DIR  = "D:/VXL"
-# ──────────────────────────────────────────────
+PORT     = "COM4"
+BAUD     = 460800
+SAVE_DIR = "D:/VXL/VXL"
 
 os.makedirs(SAVE_DIR, exist_ok=True)
 
-def get_filename():
-    ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-    return os.path.join(SAVE_DIR, f"inmp441_{ts}.csv")
+ts       = datetime.now().strftime("%Y%m%d_%H%M%S")
+filename = os.path.join(SAVE_DIR, f"inmp441_{ts}.csv")
 
-print(f"[INFO] Ket noi {PORT} @ {BAUD}...")
-ser = serial.Serial(PORT, BAUD, timeout=5)
-print("[INFO] Dang cho ESP32 khoi dong...")
+print(f"[INFO] Mo cong {PORT}")
+ser = serial.Serial(PORT, BAUD, timeout=10)
+time.sleep(2)
 
-session = 0
+# Mở file CSV NGAY — không chờ bất kỳ marker nào
+f      = open(filename, "w", newline="")
+writer = csv.writer(f)
+writer.writerow(["index", "raw_24bit", "timestamp_ms"])
+print(f"[INFO] Dang ghi vao: {filename}")
 
+count = 0
 while True:
     line = ser.readline().decode("utf-8", errors="ignore").strip()
+    if not line:
+        continue
 
-    if line == "##READY##":
-        print("[ESP32] San sang")
+    print(f"  ESP32: {line}")
 
-    elif line == "##ERROR:I2S##":
-        print("[LOI] I2S khoi tao that bai!")
+    if line == "##END##":
+        print(f"\n[OK] Hoan thanh — da luu {count} mau")
         break
 
-    elif line == "##START##":
-        session += 1
-        filename = get_filename()
-        f = open(filename, "w", newline="")
-        writer = csv.writer(f)
-        writer.writerow(["index", "raw_24bit", "timestamp_ms"])
-        count = 0
-        print(f"[Phien {session}] Dang ghi --> {filename}")
-
-    elif line == "##END##":
-        f.close()
-        print(f"[Phien {session}] Hoan thanh! Da luu {count} mau")
-        print(f"[INFO] Gui 'r' + Enter de ghi phien moi, Ctrl+C de thoat")
-        cmd = input("> ").strip().lower()
-        if cmd == 'r':
-            ser.write(b'r')
-        else:
-            break
-
-    elif "," in line:
-        # Dòng dữ liệu CSV
-        try:
-            parts = line.split(",")
-            if len(parts) == 3:
+    # Chỉ lưu dòng có đúng 3 cột số
+    if "," in line:
+        parts = line.split(",")
+        if len(parts) == 3:
+            try:
+                int(parts[0])
+                int(parts[1])
+                int(parts[2])
                 writer.writerow(parts)
                 count += 1
-                if count % 1000 == 0:
-                    print(f"  {count}/16000 mau...", end="\r")
-        except Exception:
-            pass
+            except ValueError:
+                pass
 
+f.close()
 ser.close()
-print("[INFO] Da dong ket noi.")
+print(f"[FILE] {filename}")
