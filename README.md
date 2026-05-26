@@ -13,7 +13,7 @@ Hệ thống gồm 3 thành phần hoạt động nối tiếp nhau: ESP32 thu t
 
 ---
 
-## File 1 — `inmp441_raw_reader.cpp` (chạy trên ESP32)
+## File 1 — `main.c` (chạy trên ESP32)
 
 ### Nhiệm vụ
 
