@@ -1,35 +1,117 @@
 import pandas as pd
-import matplotlib.pyplot as plt
 import numpy as np
-import glob
-import os
+import matplotlib.pyplot as plt
 
-# Lấy file CSV mới nhất
-files = glob.glob("D:/VXL/VXL/inmp441_*.csv")
-if not files:
-    print("[LOI] Khong tim thay file CSV")
-    exit()
+from scipy.signal import butter
+from scipy.signal import filtfilt
+from scipy.signal import hilbert
+from scipy.signal import find_peaks
 
-latest = max(files, key=os.path.getmtime)
-print(f"Doc file: {latest}")
+FS = 8000
 
-# Đọc dữ liệu
-df    = pd.read_csv(latest)
-index = df["index"].to_numpy()
-raw   = df["raw_24bit"].to_numpy()
+# ====================================
+# LOAD CSV
+# ====================================
 
-# Vẽ tín hiệu rời rạc
-fig, ax = plt.subplots(figsize=(16, 5))
+df = pd.read_csv("inmp441_20260623_173033.csv")
 
-ax.stem(index, raw,
-        linefmt="steelblue",
-        markerfmt="C0o",
-        basefmt="k-")
+signal = df["raw_24bit"].values.astype(float)
 
-ax.set_title("Tín hiệu thô INMP441 — rời rạc", fontsize=13)
-ax.set_xlabel("Chỉ số mẫu (n)")
-ax.set_ylabel("Giá trị raw 24-bit")
-ax.grid(True, alpha=0.3)
+# ====================================
+# BANDPASS 20-150Hz
+# ====================================
 
-plt.tight_layout()
+b,a = butter(
+    4,
+    [20/(FS/2),150/(FS/2)],
+    btype='band'
+)
+
+pcg = filtfilt(b,a,signal)
+
+# ====================================
+# HILBERT ENVELOPE
+# ====================================
+
+env = np.abs(hilbert(pcg))
+
+# smooth 50ms
+
+window = int(0.05*FS)
+
+env = np.convolve(
+    env,
+    np.ones(window)/window,
+    mode='same'
+)
+
+# ====================================
+# PEAK DETECTION
+# ====================================
+
+peaks,_ = find_peaks(
+    env,
+    height=np.max(env)*0.25,
+    distance=int(0.05*FS)
+)
+
+# ====================================
+# PHÂN LOẠI S1-S2
+# ====================================
+
+S1 = []
+S2 = []
+
+for i in range(len(peaks)-1):
+
+    dt = (peaks[i+1]-peaks[i])/FS
+
+    if 0.05 < dt < 0.25:
+
+        S1.append(peaks[i])
+        S2.append(peaks[i+1])
+
+# ====================================
+# PLOT
+# ====================================
+
+t = np.arange(len(env))/FS
+
+plt.figure(figsize=(16,8))
+
+plt.plot(t,env,label="Envelope")
+
+plt.scatter(
+    np.array(S1)/FS,
+    env[S1],
+    color='red',
+    s=40,
+    label='S1'
+)
+
+plt.scatter(
+    np.array(S2)/FS,
+    env[S2],
+    color='green',
+    s=40,
+    label='S2'
+)
+
+for s1,s2 in zip(S1,S2):
+
+    plt.axvspan(
+        s1/FS,
+        s2/FS,
+        alpha=0.15
+    )
+
+plt.legend()
+
+plt.xlabel("Time (s)")
+plt.ylabel("Envelope")
+
+plt.title("Automatic S1-S2 Detection")
+
 plt.show()
+
+print("So cap S1-S2:",len(S1))
